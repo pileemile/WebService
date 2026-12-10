@@ -1,0 +1,30 @@
+collecting ... collected 20 items
+
+tests/test_api.py::test_creer_commande_renvoie_201_et_location PASSED    [  5%]
+tests/test_api.py::test_commande_inconnue_renvoie_404 PASSED             [ 10%]
+tests/test_api.py::test_panier_vide_refuse_avec_message PASSED           [ 15%]
+tests/test_api.py::test_json_illisible_renvoie_400_et_pas_500 PASSED     [ 20%]
+tests/test_api.py::test_toutes_les_erreurs_ont_la_meme_forme PASSED      [ 25%]
+tests/test_api.py::test_liste_sans_parametre_renvoie_une_page_et_la_suivante PASSED [ 30%]
+tests/test_api.py::test_liste_plafonnee_meme_si_on_demande_100000 PASSED [ 35%]
+tests/test_api.py::test_liste_ne_lit_que_la_page_demandee PASSED         [ 40%]
+tests/test_api.py::test_meme_paiement_envoye_3_fois_cree_un_seul_paiement PASSED [ 45%]
+tests/test_api.py::test_cle_differente_cree_un_nouveau_paiement PASSED   [ 50%]
+tests/test_api.py::test_paiement_sans_cle_refuse PASSED                  [ 55%]
+tests/test_api.py::test_meme_cle_pour_une_autre_requete_refusee PASSED   [ 60%]
+tests/test_api.py::test_profil_ne_contient_ni_email_ni_telephone_ni_mot_de_passe PASSED [ 65%]
+tests/test_api.py::test_aucune_route_commande_ne_renvoie_l_utilisateur_complet PASSED [ 70%]
+tests/test_api.py::test_au_dela_de_la_limite_429_avec_delai PASSED       [ 75%]
+tests/test_api.py::test_requete_refusee_ne_touche_pas_la_base PASSED     [ 80%]
+tests/test_api.py::test_commande_sans_code_promo_identique_a_avant PASSED [ 85%]
+tests/test_api.py::test_code_promo_reduit_le_prix PASSED                 [ 90%]
+tests/test_api.py::test_code_promo_inconnu_ou_expire_refuse PASSED       [ 95%]
+tests/test_api.py::test_livreur_trop_bavard_429_sans_ralentir_les_autres PASSED [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.15/site-packages/fastapi/telemetry/_api.py:10
+  /home/picardemile/Documents/WebService/.venv/lib/python3.15/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 20 passed, 1 warning in 0.71s =========================

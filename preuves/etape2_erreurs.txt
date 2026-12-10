@@ -1,0 +1,36 @@
+### Commande inconnue -> 404
+$ curl -H 'X-API-Key: preuves' http://127.0.0.1:8000/v1/orders/999999
+HTTP/1.1 404 Not Found
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 95
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 93
+
+{"error":{"code":"ORDER_NOT_FOUND","message":"Aucune commande avec l'id 999999.","details":[]}}
+
+### Panier vide -> 422
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/restaurants/1/orders -H Content-Type: application/json -d {"user_id": 1, "items": []}
+HTTP/1.1 422 Unprocessable Entity
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 232
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 92
+
+{"error":{"code":"EMPTY_CART","message":"Le panier est vide : ajoutez au moins un article dans 'items', ex. [{\"menu_item_id\": 1, \"quantity\": 2}].","details":[{"field":"body.items","message":"doit contenir au moins 1 article"}]}}
+
+### JSON illisible -> 400 (jamais 500)
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/restaurants/1/orders -H Content-Type: application/json -d {"user_id": 1, "items": [
+HTTP/1.1 400 Bad Request
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 157
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 91
+
+{"error":{"code":"INVALID_JSON","message":"Le corps de la requête n'est pas un JSON valide. Vérifiez les virgules, guillemets et accolades.","details":[]}}
+

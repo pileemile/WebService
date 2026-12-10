@@ -1,0 +1,22 @@
+### Profil de l'utilisateur 1
+$ curl -H 'X-API-Key: preuves' http://127.0.0.1:8000/v1/users/1
+HTTP/1.1 200 OK
+date: Fri, 20 Nov 2026 11:08:29 GMT
+server: uvicorn
+content-length: 69
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 81
+
+{"id":1,"display_name":"Paul D.","created_at":"2024-05-17T08:00:00Z"}
+
+### Colonnes de la table users en base
+('id',)
+('display_name',)
+('email',)
+('phone',)
+('password_hash',)
+('created_at',)
+
+### Ligne complète en base (pour comparer)
+(1, 'Paul D.', 'paul.dubois1@example.com', '+33 6 34 47 37 17', 'pbkdf2_sha256$100000$e432885c88ea05336e7f584bf71c7620$0f52bd407df379c81e4816cffafa6620f1bda038ebb778f247409ab35f428907', '2024-05-17T08:00:00Z')

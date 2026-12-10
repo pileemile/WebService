@@ -1,0 +1,61 @@
+### 1. Lister les commandes
+$ curl -H 'X-API-Key: preuves' http://127.0.0.1:8000/v1/orders?limit=3
+HTTP/1.1 200 OK
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 643
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 99
+
+{"data":[{"id":5000,"restaurant_id":14,"user_id":43,"status":"paid","total_cents":11100,"currency":"EUR","created_at":"2026-06-06T01:15:00Z","subtotal_cents":11100,"discount_cents":0,"promo_code":null},{"id":4999,"restaurant_id":14,"user_id":1,"status":"paid","total_cents":6080,"currency":"EUR","created_at":"2026-06-06T00:04:00Z","subtotal_cents":6080,"discount_cents":0,"promo_code":null},{"id":4998,"restaurant_id":7,"user_id":11,"status":"paid","total_cents":6080,"currency":"EUR","created_at":"2026-06-05T22:45:00Z","subtotal_cents":6080,"discount_cents":0,"promo_code":null}],"pagination":{"limit":3,"next_cursor":4998,"has_more":true}}
+
+### 2. Consulter une commande
+$ curl -H 'X-API-Key: preuves' http://127.0.0.1:8000/v1/orders/42
+HTTP/1.1 200 OK
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 409
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 98
+
+{"id":42,"restaurant_id":20,"user_id":17,"status":"paid","total_cents":4200,"currency":"EUR","created_at":"2026-01-02T15:33:00Z","subtotal_cents":4200,"discount_cents":0,"promo_code":null,"items":[{"menu_item_id":160,"name":"Pad thaï","unit_price_cents":2080,"quantity":1,"line_total_cents":2080},{"menu_item_id":157,"name":"Curry végétarien","unit_price_cents":2120,"quantity":1,"line_total_cents":2120}]}
+
+### 3. Créer une commande (201 + Location)
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/restaurants/1/orders -H Content-Type: application/json -d {"user_id": 1, "items": [{"menu_item_id": 1, "quantity": 2}]}
+HTTP/1.1 201 Created
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 304
+content-type: application/json
+location: /v1/orders/5001
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 97
+
+{"id":5001,"restaurant_id":1,"user_id":1,"status":"pending","total_cents":3960,"currency":"EUR","created_at":"2026-11-20T11:08:28Z","subtotal_cents":3960,"discount_cents":0,"promo_code":null,"items":[{"menu_item_id":1,"name":"Salade César","unit_price_cents":1980,"quantity":2,"line_total_cents":3960}]}
+
+### 4. Payer une commande (201)
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/orders/5002/payments -H Content-Type: application/json -H Idempotency-Key: 40fa1ae1-7db4-497f-bd06-9330ea515933 -d {"method": "card"}
+HTTP/1.1 201 Created
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 137
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 95
+
+{"id":4011,"order_id":5002,"amount_cents":2080,"currency":"EUR","method":"card","status":"succeeded","created_at":"2026-11-20T11:08:28Z"}
+
+### 5. Profil utilisateur
+$ curl -H 'X-API-Key: preuves' http://127.0.0.1:8000/v1/users/1
+HTTP/1.1 200 OK
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 69
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 94
+
+{"id":1,"display_name":"Paul D.","created_at":"2024-05-17T08:00:00Z"}
+

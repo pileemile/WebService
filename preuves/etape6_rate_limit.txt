@@ -1,0 +1,19 @@
+### Boucle de 200 requêtes (scripts/rafale.sh), client A
+    100 200
+    100 429
+
+### Réponse 429 complète (client A)
+$ curl -H 'X-API-Key: client-A' http://127.0.0.1:8000/v1/orders/1
+HTTP/1.1 429 Too Many Requests
+date: Fri, 20 Nov 2026 11:08:30 GMT
+server: uvicorn
+retry-after: 30
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 0
+content-length: 124
+content-type: application/json
+
+{"error":{"code":"RATE_LIMITED","message":"Trop de requêtes : limite de 100 atteinte. Réessayez dans 30 s.","details":[]}}
+
+### Pendant ce temps, un client B n'est pas bloqué
+client B -> 200

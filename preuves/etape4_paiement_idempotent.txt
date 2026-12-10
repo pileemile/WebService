@@ -1,0 +1,77 @@
+Commande neuve : 5003   —   Idempotency-Key : 6d67d2a8-f251-44df-8f51-b2153e0c2ed5
+
+### Envoi n°1 (même clé)
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/orders/5003/payments -H Content-Type: application/json -H Idempotency-Key: 6d67d2a8-f251-44df-8f51-b2153e0c2ed5 -d {"method": "card"}
+HTTP/1.1 201 Created
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 137
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 88
+
+{"id":4012,"order_id":5003,"amount_cents":2080,"currency":"EUR","method":"card","status":"succeeded","created_at":"2026-11-20T11:08:29Z"}
+
+### Envoi n°2 (même clé)
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/orders/5003/payments -H Content-Type: application/json -H Idempotency-Key: 6d67d2a8-f251-44df-8f51-b2153e0c2ed5 -d {"method": "card"}
+HTTP/1.1 201 Created
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 137
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 87
+
+{"id":4012,"order_id":5003,"amount_cents":2080,"currency":"EUR","method":"card","status":"succeeded","created_at":"2026-11-20T11:08:29Z"}
+
+### Envoi n°3 (même clé)
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/orders/5003/payments -H Content-Type: application/json -H Idempotency-Key: 6d67d2a8-f251-44df-8f51-b2153e0c2ed5 -d {"method": "card"}
+HTTP/1.1 201 Created
+date: Fri, 20 Nov 2026 11:08:28 GMT
+server: uvicorn
+content-length: 137
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 86
+
+{"id":4012,"order_id":5003,"amount_cents":2080,"currency":"EUR","method":"card","status":"succeeded","created_at":"2026-11-20T11:08:29Z"}
+
+### Table payments pour la commande 5003 (id, order_id, amount_cents, method, status, idempotency_key, created_at)
+(4012, 5003, 2080, 'card', 'succeeded', '6d67d2a8-f251-44df-8f51-b2153e0c2ed5', '2026-11-20T11:08:29Z')
+
+### Sans clé -> refusé
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/orders/5003/payments -H Content-Type: application/json -d {"method": "card"}
+HTTP/1.1 400 Bad Request
+date: Fri, 20 Nov 2026 11:08:29 GMT
+server: uvicorn
+content-length: 306
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 85
+
+{"error":{"code":"IDEMPOTENCY_KEY_MISSING","message":"L'en-tête 'Idempotency-Key' est obligatoire pour payer. Générez un UUID v4 côté client et renvoyez le même en cas de nouvel essai : vous ne serez jamais débité deux fois.","details":[{"field":"header.Idempotency-Key","message":"obligatoire"}]}}
+
+### Clé différente, même commande -> 409 (déjà payée, pas de second débit)
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/orders/5003/payments -H Content-Type: application/json -H Idempotency-Key: 513d4fb3-ebbd-4a12-8af5-d21d7108ad0d -d {"method": "card"}
+HTTP/1.1 409 Conflict
+date: Fri, 20 Nov 2026 11:08:29 GMT
+server: uvicorn
+content-length: 100
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 84
+
+{"error":{"code":"ORDER_ALREADY_PAID","message":"La commande 5003 est déjà payée.","details":[]}}
+
+### Clé différente, autre commande non payée -> nouveau paiement
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/orders/5004/payments -H Content-Type: application/json -H Idempotency-Key: b7942876-3b3a-4317-966d-476d20c2ffba -d {"method": "card"}
+HTTP/1.1 201 Created
+date: Fri, 20 Nov 2026 11:08:29 GMT
+server: uvicorn
+content-length: 137
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 82
+
+{"id":4013,"order_id":5004,"amount_cents":2080,"currency":"EUR","method":"card","status":"succeeded","created_at":"2026-11-20T11:08:29Z"}
+

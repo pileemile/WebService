@@ -1,0 +1,38 @@
+### Sans code promo (comportement v1.0 inchangé)
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/restaurants/1/orders -H Content-Type: application/json -d {"user_id": 1, "items": [{"menu_item_id": 1, "quantity": 2}]}
+HTTP/1.1 201 Created
+date: Fri, 20 Nov 2026 11:08:30 GMT
+server: uvicorn
+content-length: 304
+content-type: application/json
+location: /v1/orders/5005
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 80
+
+{"id":5005,"restaurant_id":1,"user_id":1,"status":"pending","total_cents":3960,"currency":"EUR","created_at":"2026-11-20T11:08:30Z","subtotal_cents":3960,"discount_cents":0,"promo_code":null,"items":[{"menu_item_id":1,"name":"Salade César","unit_price_cents":1980,"quantity":2,"line_total_cents":3960}]}
+
+### Avec code promo BIENVENUE10
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/restaurants/1/orders -H Content-Type: application/json -d {"user_id": 1, "items": [{"menu_item_id": 1, "quantity": 2}], "promo_code": "BIENVENUE10"}
+HTTP/1.1 201 Created
+date: Fri, 20 Nov 2026 11:08:30 GMT
+server: uvicorn
+content-length: 315
+content-type: application/json
+location: /v1/orders/5006
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 79
+
+{"id":5006,"restaurant_id":1,"user_id":1,"status":"pending","total_cents":3564,"currency":"EUR","created_at":"2026-11-20T11:08:30Z","subtotal_cents":3960,"discount_cents":396,"promo_code":"BIENVENUE10","items":[{"menu_item_id":1,"name":"Salade César","unit_price_cents":1980,"quantity":2,"line_total_cents":3960}]}
+
+### Code promo expiré -> 422
+$ curl -H 'X-API-Key: preuves' -X POST http://127.0.0.1:8000/v1/restaurants/1/orders -H Content-Type: application/json -d {"user_id": 1, "items": [{"menu_item_id": 1, "quantity": 2}], "promo_code": "NOEL2025"}
+HTTP/1.1 422 Unprocessable Entity
+date: Fri, 20 Nov 2026 11:08:30 GMT
+server: uvicorn
+content-length: 229
+content-type: application/json
+x-ratelimit-limit: 100
+x-ratelimit-remaining: 78
+
+{"error":{"code":"INVALID_PROMO_CODE","message":"Le code promo 'NOEL2025' n'existe pas ou n'est plus actif. Retirez-le pour commander sans réduction.","details":[{"field":"body.promo_code","message":"code inconnu ou expiré"}]}}
+

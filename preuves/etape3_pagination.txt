@@ -1,0 +1,14 @@
+### Demande de 100 000 éléments -> 100 maximum
+$ curl 'http://127.0.0.1:8000/v1/orders?limit=100000'
+nombre d elements renvoyes : 100
+pagination : {'limit': 100, 'next_cursor': 4903, 'has_more': True}
+premier id : 5002 / dernier id : 4903
+
+### Requête SQL envoyée à la base (même texte que dans app/routers/orders.py) et son plan d'exécution
+SELECT id, restaurant_id, user_id, status, subtotal_cents, discount_cents, total_cents, promo_code, created_at FROM orders WHERE id < 4901 ORDER BY id DESC LIMIT 101
+EXPLAIN QUERY PLAN ->
+(4, 0, 196, 'SEARCH orders USING INTEGER PRIMARY KEY (rowid<?)')
+
+### Requêtes réellement reçues par la base (log du serveur lancé avec MIAMZY_SQL_LOG=1)
+SELECT id, restaurant_id, user_id, status, subtotal_cents, discount_cents, total_cents, promo_code, created_at FROM orders ORDER BY id DESC LIMIT 101
+SELECT id, restaurant_id, user_id, status, subtotal_cents, discount_cents, total_cents, promo_code, created_at FROM orders ORDER BY id DESC LIMIT 4
