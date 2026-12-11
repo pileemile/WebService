@@ -1,5 +1,9 @@
 fastapi==0.165.0
 uvicorn==0.54.0
+# bloc 2 : jetons, mots de passe, secrets
+PyJWT==2.15.1
+argon2-cffi==25.1.0
+python-dotenv==1.2.4
 # tests
 pytest==9.2.0
 httpx==0.28.1

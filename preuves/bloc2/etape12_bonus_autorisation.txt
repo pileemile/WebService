@@ -1,0 +1,29 @@
+# Étape 12 (bonus) — L'écran d'autorisation
+
+Acteurs : Alice (cliente Miamzy), Budget Repas (appli partenaire, scripts/appli_partenaire.py), l'API Miamzy.
+
+## 1. Budget Repas redirige Alice vers Miamzy
+GET /v1/oauth/authorize?client_id=budget-repas&redirect_uri=http://127.0.0.1:8001/callback&response_type=code&scope=orders:read&state=NKvD1106CGW0…&code_challenge=pZQy6hST9UAv…&code_challenge_method=S256
+-> 200 text/html; charset=utf-8
+   content-security-policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self' http://127.0.0.1:8001; frame-ancestors 'none'; base-uri 'none'
+   x-frame-options: DENY
+   referrer-policy: no-referrer
+   cache-control: no-store
+Capture : preuves/bloc2/etape12_capture1_page_autorisation.png
+
+## 2. Alice saisit ses identifiants Miamzy et clique « Autoriser »
+POST /v1/oauth/authorize (decision=allow) -> 303
+   Location: http://127.0.0.1:8001/callback?code=DHJNl5YfEi…&state=NKvD1106CGW0…
+   Le code vaut 60 s, une seule fois. Budget Repas l'échange contre un jeton avec son code_verifier (PKCE).
+Capture : preuves/bloc2/etape12_capture2_commandes_chez_le_partenaire.png
+   Budget Repas affiche les commandes d'Alice, lues avec le jeton délégué (scope orders:read).
+
+## (Refuser) Même demande, Alice clique « Refuser »
+POST /v1/oauth/authorize (decision=deny) -> 303  Location: http://127.0.0.1:8001/callback?error=access_denied&state=…
+
+## 3. Alice retire l'accès à Budget Repas
+GET /v1/users/me/authorizations (jeton d'Alice) ->
+   {id: 1, client_id: budget-repas, client_name: Budget Repas, scope: orders:read}
+DELETE /v1/users/me/authorizations/1 -> 204
+Capture : preuves/bloc2/etape12_capture3_acces_revoque.png
+   Budget Repas réessaie de lire les commandes : Miamzy répond 401 TOKEN_REVOKED.

@@ -1,0 +1,60 @@
+# Étape 10 — Un jeton partenaire en lecture seule
+
+### L'admin émet un jeton pour StatResto, limité aux commandes du restaurant 1
+> POST /v1/admin/partner-tokens
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…LrmtEI
+> {"partner_name": "StatResto", "restaurant_id": 1}
+< HTTP/1.1 201 Created
+{
+ "id": 1,
+ "partner_name": "StatResto",
+ "restaurant_id": 1,
+ "scope": "orders:read",
+ "created_at": "2026-12-11T10:25:40Z",
+ "expires_at": "2027-01-10T10:25:40Z",
+ "revoked_at": null,
+ "access_token": "eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…jBybwY"
+}
+
+Contenu du jeton partenaire : {"sub": "partner:1", "typ": "partner", "scope": "orders:read", "restaurant_id": 1}
+
+### Lire les commandes du restaurant 1 -> 200
+> GET /v1/restaurants/1/orders?limit=3
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…jBybwY
+< HTTP/1.1 200 OK
+
+  3 commandes, restaurant_id présents : [1]
+
+### Créer une commande -> 403
+> POST /v1/restaurants/1/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…jBybwY
+> {"items": [{"menu_item_id": 1, "quantity": 1}]}
+< HTTP/1.1 403 Forbidden
+{"error": {"code": "FORBIDDEN", "message": "Vous n'avez pas le droit d'effectuer cette action.", "details": []}}
+
+### Payer la commande 7 -> 403
+> POST /v1/orders/7/payments
+> Idempotency-Key: ea9c36d1-81fb-4fb1-992b-3f3639b83220
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…jBybwY
+> {"method": "card"}
+< HTTP/1.1 403 Forbidden
+{"error": {"code": "FORBIDDEN", "message": "Vous n'avez pas le droit d'effectuer cette action.", "details": []}}
+
+### Lire les commandes d'un autre restaurant (2) -> 403
+> GET /v1/restaurants/2/orders?limit=3
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…jBybwY
+< HTTP/1.1 403 Forbidden
+{"error": {"code": "FORBIDDEN", "message": "Ce jeton partenaire ne donne accès qu'aux commandes de son restaurant.", "details": []}}
+
+### L'admin révoque ce jeton (et seulement lui)
+> DELETE /v1/admin/partner-tokens/1
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…LrmtEI
+< HTTP/1.1 204 No Content
+
+### Le même jeton, après révocation -> 401
+> GET /v1/restaurants/1/orders?limit=3
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…jBybwY
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "TOKEN_REVOKED", "message": "Ce jeton partenaire a été révoqué.", "details": []}}
+
