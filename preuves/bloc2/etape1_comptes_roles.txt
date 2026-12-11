@@ -1,0 +1,35 @@
+# Étape 1 — Des comptes et des rôles
+
+## Table users (extrait : comptes de démo + 2 clients générés). password_hash tronqué à 45 caractères.
+ id | email                        | role     | courier_id | password_hash
+  1 | alice@miamzy.test            | client   | None       | $argon2id$v=19$m=65536,t=3,p=4$iDBSGd19IMwn4e…
+  2 | bilal@miamzy.test            | client   | None       | $argon2id$v=19$m=65536,t=3,p=4$764PaAzJRePlZ4…
+  3 | chloe@miamzy.test            | courier  | 1          | $argon2id$v=19$m=65536,t=3,p=4$hPTEjR8lP/qnWr…
+  4 | admin@miamzy.test            | admin    | None       | $argon2id$v=19$m=65536,t=3,p=4$PXvPedinbC8Vga…
+  5 | farid.bernard5@example.com   | client   | None       | !…
+  6 | david.garcia6@example.com    | client   | None       | !…
+
+Les comptes 5 à 50 ont l'empreinte « ! » : aucun mot de passe ne la vérifie, personne ne peut s'y connecter.
+Recherche du mot de passe de démo EN CLAIR dans toute la table users :
+  -> 0 ligne(s) trouvée(s)
+
+Répartition des rôles :
+  admin    1
+  client   48
+  courier  1
+
+### Inscription normale -> 201, rôle client, aucun mot de passe dans la réponse
+> POST /v1/auth/register
+> {"email": "nouveau-850ef7@example.com", "password": "une phrase de passe longue", "display_name": "Nouveau"}
+< HTTP/1.1 201 Created
+{"id": 51, "display_name": "Nouveau", "created_at": "2026-12-11T10:25:39Z", "email": "nouveau-850ef7@example.com", "phone": null, "role": "client"}
+
+### Inscription en tentant de se donner le rôle admin -> 422, aucun compte créé
+> POST /v1/auth/register
+> {"email": "pirate@example.com", "password": "une phrase de passe longue", "display_name": "Pirate", "role": "admin"}
+< HTTP/1.1 422 Unprocessable Content
+{"error": {"code": "VALIDATION_ERROR", "message": "Certains champs sont invalides : voir 'details'.", "details": [{"field": "body.role", "message": "Extra inputs are not permitted"}]}}
+
+Vérification en base après les deux appels :
+  id=51 email=nouveau-850ef7@example.com role=client
+  (pirate@example.com absent : la requête refusée n'a rien écrit)

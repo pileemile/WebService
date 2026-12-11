@@ -1,0 +1,68 @@
+# Étape 6 — Une connexion qu'on ne peut pas forcer (incident 2 rejoué)
+
+Série de 6 essais de mots de passe sur le compte de Bilal, puis le BON mot de passe :
+
+### Essai n°1
+> POST /v1/auth/login
+> {"email": "bilal@miamzy.test", "password": "essai-1-soleil2026"}
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "INVALID_CREDENTIALS", "message": "E-mail ou mot de passe incorrect.", "details": []}}
+
+### Essai n°2
+> POST /v1/auth/login
+> {"email": "bilal@miamzy.test", "password": "essai-2-soleil2026"}
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "INVALID_CREDENTIALS", "message": "E-mail ou mot de passe incorrect.", "details": []}}
+
+### Essai n°3
+> POST /v1/auth/login
+> {"email": "bilal@miamzy.test", "password": "essai-3-soleil2026"}
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "INVALID_CREDENTIALS", "message": "E-mail ou mot de passe incorrect.", "details": []}}
+
+### Essai n°4
+> POST /v1/auth/login
+> {"email": "bilal@miamzy.test", "password": "essai-4-soleil2026"}
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "INVALID_CREDENTIALS", "message": "E-mail ou mot de passe incorrect.", "details": []}}
+
+### Essai n°5
+> POST /v1/auth/login
+> {"email": "bilal@miamzy.test", "password": "essai-5-soleil2026"}
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "INVALID_CREDENTIALS", "message": "E-mail ou mot de passe incorrect.", "details": []}}
+
+### Essai n°6
+> POST /v1/auth/login
+> {"email": "bilal@miamzy.test", "password": "essai-6-soleil2026"}
+< HTTP/1.1 429 Too Many Requests
+< retry-after: 900
+{"error": {"code": "TOO_MANY_LOGIN_ATTEMPTS", "message": "Trop d'échecs de connexion. Réessayez dans 900 s.", "details": []}}
+
+### Le BON mot de passe, pendant le blocage -> 429 aussi
+> POST /v1/auth/login
+> {"email": "bilal@miamzy.test", "password": "<mot de passe de démo, masqué>"}
+< HTTP/1.1 429 Too Many Requests
+< retry-after: 900
+{"error": {"code": "TOO_MANY_LOGIN_ATTEMPTS", "message": "Trop d'échecs de connexion. Réessayez dans 900 s.", "details": []}}
+
+### Un autre compte (Alice) n'est pas bloqué -> 200
+> POST /v1/auth/login
+> {"email": "alice@miamzy.test", "password": "<mot de passe de démo, masqué>"}
+< HTTP/1.1 200 OK
+
+## Journaux du serveur (lignes miamzy.security pour bilal@miamzy.test)
+  2026-12-11 11:25:40,362 WARNING miamzy.security: échec de connexion email=bilal@miamzy.test ip=127.0.0.1 échecs_compte=1/5 échecs_ip=3/20
+  2026-12-11 11:25:40,433 WARNING miamzy.security: échec de connexion email=bilal@miamzy.test ip=127.0.0.1 échecs_compte=2/5 échecs_ip=4/20
+  2026-12-11 11:25:40,499 WARNING miamzy.security: échec de connexion email=bilal@miamzy.test ip=127.0.0.1 échecs_compte=3/5 échecs_ip=5/20
+  2026-12-11 11:25:40,568 WARNING miamzy.security: échec de connexion email=bilal@miamzy.test ip=127.0.0.1 échecs_compte=4/5 échecs_ip=6/20
+  2026-12-11 11:25:40,642 WARNING miamzy.security: échec de connexion email=bilal@miamzy.test ip=127.0.0.1 échecs_compte=5/5 échecs_ip=7/20
+  2026-12-11 11:25:40,645 WARNING miamzy.security: connexion refusée (blocage en cours) email=bilal@miamzy.test ip=127.0.0.1 retry_after=900s
+  2026-12-11 11:25:40,648 WARNING miamzy.security: connexion refusée (blocage en cours) email=bilal@miamzy.test ip=127.0.0.1 retry_after=900s
+
+Mots de passe tentés présents dans les journaux : 0 sur 7

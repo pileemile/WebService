@@ -5,3 +5,8 @@ __pycache__/
 *.db-wal
 *.db-shm
 .idea/
+
+# Bloc 2, étape 9 : les secrets restent sur la machine (modèle versionné : .env.example)
+.env
+.env.*
+!.env.example

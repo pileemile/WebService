@@ -1,0 +1,59 @@
+# Étape 2 — Une connexion qui rend un jeton
+
+### Bons identifiants -> 200 et un jeton signé
+> POST /v1/auth/login
+> {"email": "alice@miamzy.test", "password": "<mot de passe de démo, masqué>"}
+< HTTP/1.1 200 OK
+{
+ "access_token": "eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…xqiSDc",
+ "token_type": "bearer",
+ "expires_in": 900
+}
+
+Contenu du jeton (décodé, comme sur jwt.io) :
+{
+ "sub": "1",
+ "typ": "user",
+ "role": "client",
+ "iss": "miamzy-api",
+ "aud": "miamzy",
+ "iat": 1796984739,
+ "exp": 1796985639,
+ "jti": "bQ0TMjipffAfMXYg_c_gGA"
+}
+Durée de validité : exp - iat = 900 s (15 min)
+Ni e-mail, ni téléphone, ni mot de passe dans le jeton : son contenu est lisible par tous.
+
+### Mauvais mot de passe pour un compte qui EXISTE -> 401
+> POST /v1/auth/login
+> {"email": "alice@miamzy.test", "password": "azerty-azerty"}
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "INVALID_CREDENTIALS", "message": "E-mail ou mot de passe incorrect.", "details": []}}
+
+### Compte qui N'EXISTE PAS -> 401, même message
+> POST /v1/auth/login
+> {"email": "inconnu@miamzy.test", "password": "azerty-azerty"}
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "INVALID_CREDENTIALS", "message": "E-mail ou mot de passe incorrect.", "details": []}}
+
+Corps identiques : True
+
+## Les routes du TP 1, appelées SANS jeton
+GET   /v1/orders                       -> 401 AUTH_REQUIRED
+GET   /v1/orders/42                    -> 401 AUTH_REQUIRED
+POST  /v1/restaurants/1/orders         -> 401 AUTH_REQUIRED
+POST  /v1/orders/42/payments           -> 401 AUTH_REQUIRED
+GET   /v1/users/1                      -> 401 AUTH_REQUIRED
+PUT   /v1/couriers/1/position          -> 401 AUTH_REQUIRED
+GET   /v1/couriers/1/position          -> 401 AUTH_REQUIRED
+
+Jeton expiré : même jeton qu'Alice, mais émis il y a 16 min (exp dépassé d'1 min), signé avec la clé de l'API.
+### Jeton expiré -> 401
+> GET /v1/orders?limit=1
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…Es7IcQ
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "TOKEN_EXPIRED", "message": "Le jeton a expiré : reconnectez-vous (POST /v1/auth/login).", "details": []}}
+
