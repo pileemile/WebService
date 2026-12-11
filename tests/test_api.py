@@ -1,12 +1,15 @@
 """Étape 8 : le filet de sécurité. Lancer : pytest
 
 Chaque test vérifie UNE protection, et échoue si on la retire (voir README, section « sabotage »).
+
+Bloc 2 : ce sont les tests du TP 1, qui doivent toujours passer. La fixture `client` est désormais
+connectée (Alice, cliente n°1) ; les tests de sécurité du bloc 2 sont dans test_securite.py.
 """
 import pytest
 
 from app import config, db, ratelimit
 
-from .conftest import menu_item_of
+from .conftest import auth, menu_item_of
 
 ERROR_KEYS = {"code", "message", "details"}
 
@@ -23,7 +26,7 @@ def assert_error(response, status: int, code: str):
 # ------------------------------------------------------------ Étape 1 : les routes répondent
 def test_creer_commande_renvoie_201_et_location(client, sql):
     item = menu_item_of(sql, 1)
-    r = client.post("/v1/restaurants/1/orders", json={"user_id": 1, "items": [{"menu_item_id": item, "quantity": 3}]})
+    r = client.post("/v1/restaurants/1/orders", json={"items": [{"menu_item_id": item, "quantity": 3}]})
     assert r.status_code == 201
     order = r.json()
     assert r.headers["location"] == f"/v1/orders/{order['id']}"
@@ -39,14 +42,14 @@ def test_commande_inconnue_renvoie_404(client):
 
 
 def test_panier_vide_refuse_avec_message(client):
-    r = client.post("/v1/restaurants/1/orders", json={"user_id": 1, "items": []})
+    r = client.post("/v1/restaurants/1/orders", json={"items": []})
     assert_error(r, 422, "EMPTY_CART")
     assert r.json()["error"]["details"][0]["field"] == "body.items"
 
 
 def test_json_illisible_renvoie_400_et_pas_500(client):
     r = client.post(
-        "/v1/restaurants/1/orders", content=b'{"user_id": 1, "items": [', headers={"Content-Type": "application/json"}
+        "/v1/restaurants/1/orders", content=b'{"items": [', headers={"Content-Type": "application/json"}
     )
     assert_error(r, 400, "INVALID_JSON")
 
@@ -56,7 +59,7 @@ def test_toutes_les_erreurs_ont_la_meme_forme(client):
         client.get("/v1/orders/999999"),  # 404 métier
         client.get("/v1/route-qui-nexiste-pas"),  # 404 du routeur
         client.get("/v1/orders?limit=abc"),  # 422 validation
-        client.post("/v1/restaurants/1/orders", json={"user_id": 1, "items": []}),  # 422 métier
+        client.post("/v1/restaurants/1/orders", json={"items": []}),  # 422 métier
     ]
     for r in responses:
         assert r.status_code >= 400
@@ -78,7 +81,8 @@ def test_liste_sans_parametre_renvoie_une_page_et_la_suivante(client):
 
 
 def test_liste_plafonnee_meme_si_on_demande_100000(client):
-    r = client.get("/v1/orders", params={"limit": 100_000})
+    # L'admin voit les 250 commandes (Alice n'en a qu'une partie) : de quoi dépasser le plafond.
+    r = client.get("/v1/orders", params={"limit": 100_000}, headers=auth("admin"))
     assert r.status_code == 200
     assert len(r.json()["data"]) == config.PAGE_MAX  # la base de test en contient 250
     assert r.json()["pagination"]["limit"] == config.PAGE_MAX
@@ -95,7 +99,7 @@ def test_liste_ne_lit_que_la_page_demandee(client, monkeypatch):
         return conn
 
     monkeypatch.setattr(db, "connect", spying_connect)
-    client.get("/v1/orders", params={"limit": 100_000})
+    client.get("/v1/orders", params={"limit": 100_000}, headers=auth("admin"))
     selects = [s for s in statements if "FROM orders" in s]
     assert selects and all(f"LIMIT {config.PAGE_MAX + 1}" in s for s in selects)
 
@@ -157,7 +161,8 @@ def test_profil_ne_contient_ni_email_ni_telephone_ni_mot_de_passe(client, sql):
 def test_aucune_route_commande_ne_renvoie_l_utilisateur_complet(client, sql):
     user = sql.execute("SELECT u.email FROM users u JOIN orders o ON o.user_id = u.id WHERE o.id = 1").fetchone()
     for url in ("/v1/orders/1", "/v1/orders"):
-        r = client.get(url)
+        r = client.get(url, headers=auth("admin"))  # l'admin voit la commande 1, quel que soit son client
+        assert r.status_code == 200
         assert user["email"] not in r.text
         assert "password" not in r.text
 
@@ -171,20 +176,27 @@ def frozen_clock(monkeypatch):
 
 
 def test_au_dela_de_la_limite_429_avec_delai(client, frozen_clock):
-    headers = {"X-API-Key": "client-bavard"}
-    codes = [client.get("/v1/users/1", headers=headers).status_code for _ in range(config.RATE_LIMIT_REQUESTS)]
+    # Bloc 2 : le client est identifié par son jeton (Alice), plus par l'en-tête X-API-Key.
+    codes = [client.get("/v1/users/1").status_code for _ in range(config.RATE_LIMIT_REQUESTS)]
     assert codes == [200] * config.RATE_LIMIT_REQUESTS
 
-    r = client.get("/v1/users/1", headers=headers)
+    r = client.get("/v1/users/1")
     assert_error(r, 429, "RATE_LIMITED")
     assert int(r.headers["Retry-After"]) > 0
 
-    # Un autre client n'est pas bloqué par le premier.
-    assert client.get("/v1/users/1", headers={"X-API-Key": "client-sage"}).status_code == 200
+    # Un autre client (Bilal) n'est pas bloqué par le premier.
+    assert client.get("/v1/users/2", headers=auth("bilal")).status_code == 200
+
+
+def test_changer_de_x_api_key_ne_remet_pas_le_compteur_a_zero(client, frozen_clock):
+    """Bloc 2 : l'ancien en-tête X-API-Key n'était pas vérifié ; en changer à chaque requête contournait la limite."""
+    for i in range(config.RATE_LIMIT_REQUESTS):
+        client.get("/v1/users/1", headers={"X-API-Key": f"cle-{i}"})
+    assert client.get("/v1/users/1", headers={"X-API-Key": "encore-une-autre"}).status_code == 429
 
 
 def test_requete_refusee_ne_touche_pas_la_base(client, frozen_clock, monkeypatch):
-    headers = {"X-API-Key": "client-bavard"}
+    headers = {}
     for _ in range(config.RATE_LIMIT_REQUESTS):
         client.get("/v1/orders/1", headers=headers)
 
@@ -225,19 +237,24 @@ def test_code_promo_inconnu_ou_expire_refuse(client, sql):
     for code in ("NIMPORTEQUOI", "NOEL2025"):
         r = client.post(
             "/v1/restaurants/1/orders",
-            json={"user_id": 1, "items": [{"menu_item_id": item, "quantity": 1}], "promo_code": code},
+            json={"items": [{"menu_item_id": item, "quantity": 1}], "promo_code": code},
         )
         assert_error(r, 422, "INVALID_PROMO_CODE")
 
 
 # ------------------------------------------------------------ Bonus étape 9 : le téléphone du livreur
 def test_livreur_trop_bavard_429_sans_ralentir_les_autres(client, frozen_clock):
+    from app import security
+
     pos = {"lat": 48.85, "lng": 2.35}
-    codes = [client.put("/v1/couriers/1/position", json=pos).status_code for _ in range(50)]
+    chloe = auth("chloe")  # livreuse n°1
+    codes = [client.put("/v1/couriers/1/position", json=pos, headers=chloe).status_code for _ in range(50)]
     assert codes.count(200) == config.COURIER_LIMIT_REQUESTS
     assert codes.count(429) == 50 - config.COURIER_LIMIT_REQUESTS
 
-    r = client.put("/v1/couriers/2/position", json={"lat": 45.76, "lng": 4.83})
+    # Le livreur n°2 (jeton émis par l'API pour un compte livreur) n'est pas ralenti.
+    livreur2 = {"Authorization": "Bearer " + security.create_user_token(99, "courier", 2)[0]}
+    r = client.put("/v1/couriers/2/position", json={"lat": 45.76, "lng": 4.83}, headers=livreur2)
     assert r.status_code == 200
-    got = client.get("/v1/couriers/2/position").json()
+    got = client.get("/v1/couriers/2/position", headers=auth("admin")).json()
     assert (got["lat"], got["lng"]) == (45.76, 4.83)

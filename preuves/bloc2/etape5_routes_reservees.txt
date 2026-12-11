@@ -1,0 +1,79 @@
+# Étape 5 — Des routes réservées
+
+### Admin -> 200 (toutes les commandes de tous les clients)
+> GET /v1/admin/orders?limit=8
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…LrmtEI
+< HTTP/1.1 200 OK
+
+  user_id des 8 commandes renvoyées : [19, 26, 14, 22, 44, 37, 13, 11]
+
+### Client (Alice) -> 403
+> GET /v1/admin/orders?limit=8
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…xqiSDc
+< HTTP/1.1 403 Forbidden
+{"error": {"code": "FORBIDDEN", "message": "Vous n'avez pas le droit d'effectuer cette action.", "details": []}}
+
+### Sans jeton -> 401
+> GET /v1/admin/orders?limit=8
+< HTTP/1.1 401 Unauthorized
+< www-authenticate: Bearer
+{"error": {"code": "AUTH_REQUIRED", "message": "Authentification requise : envoyez l'en-tête « Authorization: Bearer <jeton> » (jeton obtenu avec POST /v1/auth/login).", "details": []}}
+
+## Passer la commande 863 (payée, de alice, confiée à la livreuse Chloé) à « livrée »
+### Le client propriétaire (alice) -> 403
+> PATCH /v1/orders/863
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…xqiSDc
+> {"status": "delivered"}
+< HTTP/1.1 403 Forbidden
+{"error": {"code": "FORBIDDEN", "message": "Vous n'avez pas le droit d'effectuer cette action.", "details": []}}
+
+### La livreuse Chloé -> 200
+> PATCH /v1/orders/863
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…xW5BJ4
+> {"status": "delivered"}
+< HTTP/1.1 200 OK
+{
+ "id": 863,
+ "restaurant_id": 15,
+ "user_id": 1,
+ "status": "delivered",
+ "total_cents": 6170,
+ "currency": "EUR",
+ "created_at": "2026-01-28T14:29:00Z",
+ "subtotal_cents": 6170,
+ "discount_cents": 0,
+ "promo_code": null,
+ "courier_id": 1,
+ "delivered_at": "2026-12-11T10:25:40Z",
+ "items": [
+  {
+   "menu_item_id": 119,
+   "name": "Salade César",
+   "unit_price_cents": 420,
+   "quantity": 2,
+   "line_total_cents": 840
+  },
+  {
+   "menu_item_id": 114,
+   "name": "Burger classique",
+   "unit_price_cents": 430,
+   "quantity": 1,
+   "line_total_cents": 430
+  },
+  {
+   "menu_item_id": 113,
+   "name": "Tacos poulet",
+   "unit_price_cents": 260,
+   "quantity": 3,
+   "line_total_cents": 780
+  },
+  {
+   "menu_item_id": 115,
+   "name": "Ramen shoyu",
+   "unit_price_cents": 2060,
+   "quantity": 2,
+   "line_total_cents": 4120
+  }
+ ]
+}
+

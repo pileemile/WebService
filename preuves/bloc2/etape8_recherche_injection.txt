@@ -1,0 +1,36 @@
+# Étape 8 — Une recherche sans injection
+
+### ?q=piz -> les pizzerias
+> GET /v1/restaurants?q=piz
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…xqiSDc
+< HTTP/1.1 200 OK
+{"data": [{"id": 3, "name": "Pizza Nostra", "city": "Lyon"}]}
+
+(q = ' OR '1'='1, encodé dans l'URL)
+### ?q=' OR '1'='1 -> 0 résultat
+> GET /v1/restaurants?q=%27%20OR%20%271%27%3D%271
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…(tronqué)…xqiSDc
+< HTTP/1.1 200 OK
+{"data": []}
+
+## La ligne qui construit la requête (app/routers/restaurants.py)
+   40          # LA ligne de l'étape 8 : le texte de la requête est FIXE, la valeur tapée voyage à part
+   41          # (paramètre « ? »). La base la traite comme une donnée, jamais comme du SQL :
+   42          # « ' OR '1'='1 » est cherché tel quel dans les noms, et ne correspond à aucun restaurant.
+   43          rows = db.execute(
+   44              "SELECT id, name, city FROM restaurants WHERE name LIKE ? ESCAPE '\\' ORDER BY name LIMIT ?",
+   45              (like_pattern(q), SEARCH_MAX_RESULTS),
+   46          ).fetchall()
+
+Le texte SQL est FIXE ; la valeur tapée part à part (paramètre « ? »). Requête réellement exécutée :
+  SELECT id, name, city FROM restaurants WHERE name LIKE ? ESCAPE '\' ORDER BY name LIMIT ?
+  paramètres : motif = "%' OR '1'='1%", limite = 20  -> cherché tel quel dans les noms : aucun ne le contient
+
+## Aucune requête du projet n'est construite en collant du texte reçu
+Vérifié automatiquement par tests/test_securite.py::test_aucune_requete_construite_avec_du_texte_recu :
+les seuls morceaux insérés dans du SQL sont nos constantes (listes de colonnes, conditions écrites dans le code).
+  app/routers/orders.py:84:    row = db.execute(f"SELECT {ORDER_COLUMNS} FROM orders WHERE id = ? AND {where}", (order_id, *params)).fetchone()
+  app/routers/orders.py:361:        payment = db.execute(f"SELECT {PAYMENT_COLUMNS} FROM payments WHERE id = ?", (cur.lastrowid,)).fetchone()
+  app/routers/users.py:23:    row = db.execute(f"SELECT {MY_PROFILE_COLUMNS} FROM users WHERE id = ?", (user_id,)).fetchone()
+  app/routers/admin.py:54:    row = db.execute(f"SELECT {PARTNER_COLUMNS} FROM partner_tokens WHERE id = ?", (cur.lastrowid,)).fetchone()
+  app/routers/admin.py:62:    return [dict(r) for r in db.execute(f"SELECT {PARTNER_COLUMNS} FROM partner_tokens ORDER BY id").fetchall()]

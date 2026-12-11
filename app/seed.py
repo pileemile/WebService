@@ -2,17 +2,21 @@
 
 Usage : python -m app.seed            (recrée miamzy.db à partir de zéro)
 Données déterministes (graine fixe) : tout le monde dans le groupe a la même base.
+
+Bloc 2 : quatre comptes de démo, utilisables pour se connecter (voir DEMO_ACCOUNTS).
+Leur mot de passe est lu dans MIAMZY_DEMO_PASSWORD (.env) : il n'est jamais écrit dans le code.
+Les 46 autres utilisateurs sont des clients SANS mot de passe utilisable (empreinte « ! »,
+comme dans /etc/shadow) : personne ne peut se connecter à leur place.
 """
 import hashlib
 import os
 import random
-import secrets
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import config, db
+from . import config, db, security
 
 RESTAURANTS = [
     ("Chez Lulu", "Paris"), ("Le Petit Wok", "Paris"), ("Pizza Nostra", "Lyon"), ("Sushi Kaze", "Lyon"),
@@ -31,11 +35,20 @@ FIRST_NAMES = ["Alice", "Bilal", "Chloé", "David", "Emma", "Farid", "Gaëlle", 
 LAST_NAMES = ["Martin", "Bernard", "Dubois", "Durand", "Leroy", "Moreau", "Simon", "Laurent", "Michel", "Garcia"]
 
 
-def hash_password(password: str, iterations: int) -> str:
-    """PBKDF2-SHA256 salé (bibliothèque standard). On stocke : algo$itérations$sel$hash."""
-    salt = secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), iterations).hex()
-    return f"pbkdf2_sha256${iterations}${salt}${digest}"
+# (id, nom affiché, e-mail, rôle, id de la fiche livreur)
+DEMO_ACCOUNTS = [
+    (1, "Alice M.", "alice@miamzy.test", "client", None),
+    (2, "Bilal B.", "bilal@miamzy.test", "client", None),
+    (3, "Chloé (livreuse)", "chloe@miamzy.test", "courier", 1),
+    (4, "Admin Miamzy", "admin@miamzy.test", "admin", None),
+]
+CLIENT_IDS_DEMO = [1, 2]
+UNUSABLE_PASSWORD = "!"  # pas une empreinte Argon2 valide : toute vérification échoue
+
+
+def payment_fingerprint(user_id: int, order_id: int, method: str) -> str:
+    """Empreinte d'une requête de paiement (étape 4 du TP 1). Bloc 2 : inclut l'utilisateur."""
+    return hashlib.sha256(f"{user_id}|{order_id}|{method}".encode()).hexdigest()
 
 
 def _iso(dt: datetime) -> str:
@@ -48,9 +61,14 @@ def seed(
     n_users: int = 50,
     n_orders: int = 5000,
     n_couriers: int = 10,
-    hash_iterations: int = 100_000,
+    demo_password: str | None = None,
     rng_seed: int = 42,
 ) -> None:
+    if not demo_password or len(demo_password) < config.PASSWORD_MIN_LENGTH:
+        raise ValueError(
+            f"Mot de passe des comptes de démo absent ou trop court ({config.PASSWORD_MIN_LENGTH} caractères "
+            "minimum) : renseignez MIAMZY_DEMO_PASSWORD dans .env (voir .env.example)."
+        )
     rng = random.Random(rng_seed)
     for suffix in ("", "-wal", "-shm"):
         Path(db_path + suffix).unlink(missing_ok=True)
@@ -78,30 +96,45 @@ def seed(
             "INSERT INTO menu_items (id, restaurant_id, name, price_cents) VALUES (?, ?, ?, ?)", menu_rows
         )
 
+        conn.execute(
+            "INSERT INTO oauth_clients (client_id, name, redirect_uri) VALUES (?, ?, ?)",
+            (config.OAUTH_DEMO_CLIENT_ID, config.OAUTH_DEMO_CLIENT_NAME, config.OAUTH_DEMO_REDIRECT_URI),
+        )
+        conn.executemany(
+            "INSERT INTO couriers (id, display_name) VALUES (?, ?)",
+            [(c, f"Livreur {c}") for c in range(1, n_couriers + 1)],
+        )
+
+        def phone() -> str:
+            return f"+33 6 {rng.randrange(10, 99)} {rng.randrange(10, 99)} {rng.randrange(10, 99)} {rng.randrange(10, 99)}"
+
         users = []
-        for u in range(1, n_users + 1):
+        for uid, name, email, role, courier_id in DEMO_ACCOUNTS:
+            # Une empreinte par compte : Argon2 tire un sel différent à chaque appel.
+            users.append((uid, name, email, phone(), security.hash_password(demo_password), role, courier_id,
+                          _iso(start - timedelta(days=rng.randrange(1, 700)))))
+        for u in range(len(DEMO_ACCOUNTS) + 1, n_users + 1):
             first, last = rng.choice(FIRST_NAMES), rng.choice(LAST_NAMES)
             users.append((
                 u,
                 f"{first} {last[0]}.",
                 f"{first.lower()}.{last.lower()}{u}@example.com",
-                f"+33 6 {rng.randrange(10, 99)} {rng.randrange(10, 99)} {rng.randrange(10, 99)} {rng.randrange(10, 99)}",
-                hash_password(f"motdepasse{u}", hash_iterations),
+                phone(),
+                UNUSABLE_PASSWORD,
+                "client",
+                None,
                 _iso(start - timedelta(days=rng.randrange(1, 700))),
             ))
         conn.executemany(
-            "INSERT INTO users (id, display_name, email, phone, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO users (id, display_name, email, phone, password_hash, role, courier_id, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             users,
         )
+        client_ids = CLIENT_IDS_DEMO + list(range(len(DEMO_ACCOUNTS) + 1, n_users + 1))
 
         conn.executemany(
             "INSERT INTO promo_codes (code, percent_off, active) VALUES (?, ?, ?)",
             [("BIENVENUE10", 10, 1), ("MIAMZY20", 20, 1), ("NOEL2025", 30, 0)],
-        )
-
-        conn.executemany(
-            "INSERT INTO couriers (id, display_name) VALUES (?, ?)",
-            [(c, f"Livreur {c}") for c in range(1, n_couriers + 1)],
         )
 
         orders, items, payments = [], [], []
@@ -115,17 +148,21 @@ def seed(
                 qty = rng.randrange(1, 4)
                 subtotal += price * qty
                 items.append((o, mid, name, price, qty))
+            user_id = rng.choice(client_ids)
             paid = rng.random() < 0.8
-            orders.append((o, rng.randrange(1, n_users + 1), r, "paid" if paid else "pending",
-                           subtotal, 0, subtotal, None, _iso(when)))
+            # Une commande payée est confiée à un livreur ; environ 60 % sont déjà livrées.
+            courier_id = rng.randrange(1, n_couriers + 1) if paid else None
+            delivered = paid and rng.random() < 0.6
+            status = "delivered" if delivered else ("paid" if paid else "pending")
+            orders.append((o, user_id, r, status, subtotal, 0, subtotal, None, courier_id, _iso(when),
+                           _iso(when + timedelta(minutes=40)) if delivered else None))
             if paid:
                 key = str(uuid.UUID(int=rng.getrandbits(128), version=4))
-                fp = hashlib.sha256(f"{o}|card".encode()).hexdigest()
-                payments.append((o, subtotal, config.CURRENCY, "card", "succeeded", key, fp,
-                                 _iso(when + timedelta(minutes=1))))
+                payments.append((o, subtotal, config.CURRENCY, "card", "succeeded", key,
+                                 payment_fingerprint(user_id, o, "card"), _iso(when + timedelta(minutes=1))))
         conn.executemany(
             "INSERT INTO orders (id, user_id, restaurant_id, status, subtotal_cents, discount_cents, total_cents, "
-            "promo_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "promo_code, courier_id, created_at, delivered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             orders,
         )
         conn.executemany(
@@ -142,5 +179,8 @@ def seed(
 
 if __name__ == "__main__":
     path = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("MIAMZY_DB", config.DB_PATH)
-    seed(path)
+    seed(path, demo_password=config.demo_password())
     print(f"Base créée : {path} (20 restaurants, 50 utilisateurs, 5000 commandes, 10 livreurs)")
+    print("Comptes de démo (mot de passe : MIAMZY_DEMO_PASSWORD du fichier .env) :")
+    for _, name, email, role, _ in DEMO_ACCOUNTS:
+        print(f"  {role:8} {email}  ({name})")

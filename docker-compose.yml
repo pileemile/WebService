@@ -4,6 +4,7 @@ services:
     image: miamzy-api
     ports:
       - "8000:8000"
+    env_file: .env                       # bloc 2 : secrets lus dans .env (jamais dans l'image ni dans Git)
     environment:
       RESEED: "${RESEED:-0}"            # RESEED=1 docker compose up : base remise à neuf
       MIAMZY_SQL_LOG: "${MIAMZY_SQL_LOG:-0}"  # 1 : affiche les requêtes SQL (étape 3)
